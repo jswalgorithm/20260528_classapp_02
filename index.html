@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 뭐 먹지? 🍽️</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+      background: #fef9f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 60px;
+      color: #333;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+      color: #e05c2a;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #999;
+      margin-bottom: 28px;
+    }
+
+    /* ── Category filter ── */
+    .categories {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .cat-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2px solid #e0d5c8;
+      background: #fff;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all .2s;
+      color: #555;
+    }
+
+    .cat-btn:hover { border-color: #e05c2a; color: #e05c2a; }
+    .cat-btn.active { background: #e05c2a; border-color: #e05c2a; color: #fff; font-weight: 700; }
+
+    /* ── Spin button ── */
+    .spin-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    #result-box {
+      width: 340px;
+      min-height: 90px;
+      background: linear-gradient(135deg, #ff7043, #e05c2a);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(224,92,42,.35);
+      transition: transform .1s;
+    }
+
+    #result-box.bump { animation: bump .25s ease; }
+
+    @keyframes bump {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    #result-emoji { font-size: 2.4rem; }
+    #result-name  { font-size: 1.5rem; font-weight: 800; color: #fff; }
+    #result-cat   { font-size: 0.8rem; color: rgba(255,255,255,.75); }
+
+    #result-placeholder {
+      font-size: 1rem;
+      color: rgba(255,255,255,.8);
+      text-align: center;
+      padding: 0 16px;
+    }
+
+    .spin-btn {
+      padding: 14px 36px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 999px;
+      background: #e05c2a;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(224,92,42,.4);
+      transition: transform .15s, box-shadow .15s;
+    }
+
+    .spin-btn:hover  { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(224,92,42,.5); }
+    .spin-btn:active { transform: translateY(0); }
+
+    /* ── Menu grid ── */
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #777;
+      align-self: flex-start;
+      margin-bottom: 12px;
+      max-width: 800px;
+      width: 100%;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 800px;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: all .18s;
+      position: relative;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+
+    .card:hover { border-color: #e05c2a; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.1); }
+    .card.selected { border-color: #e05c2a; background: #fff5f0; }
+    .card.hidden { display: none; }
+
+    .card-emoji { font-size: 2rem; }
+    .card-name  { font-size: 0.85rem; font-weight: 700; text-align: center; color: #333; }
+    .card-tag   { font-size: 0.7rem; color: #aaa; }
+
+    .card-del {
+      position: absolute;
+      top: 6px; right: 8px;
+      background: none;
+      border: none;
+      font-size: 0.75rem;
+      color: #ccc;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+
+    .card:hover .card-del { opacity: 1; }
+    .card-del:hover { color: #e05c2a; }
+
+    /* ── Add menu ── */
+    .add-section {
+      width: 100%;
+      max-width: 800px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+
+    .add-section h2 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; color: #555; }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .add-form input, .add-form select {
+      flex: 1;
+      min-width: 100px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid #e0d5c8;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color .2s;
+      color: #333;
+      background: #fef9f0;
+    }
+
+    .add-form input:focus, .add-form select:focus { border-color: #e05c2a; }
+
+    .add-form button {
+      padding: 10px 20px;
+      background: #e05c2a;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: opacity .2s;
+    }
+
+    .add-form button:hover { opacity: .85; }
+
+    /* ── Rolling animation ── */
+    @keyframes rolling {
+      0%  { content: '🍜'; }
+      20% { content: '🍱'; }
+      40% { content: '🍕'; }
+      60% { content: '🌮'; }
+      80% { content: '🍣'; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>오늘 뭐 먹지? 🍽️</h1>
+<p class="subtitle">메뉴를 선택하거나, 랜덤 버튼을 눌러보세요!</p>
+
+<!-- Category filter -->
+<div class="categories" id="categories">
+  <button class="cat-btn active" data-cat="전체">전체</button>
+</div>
+
+<!-- Spin -->
+<div class="spin-wrap">
+  <div id="result-box">
+    <span id="result-placeholder">버튼을 눌러 오늘의 메뉴를 골라보세요 🎲</span>
+    <span id="result-emoji" style="display:none"></span>
+    <span id="result-name"  style="display:none"></span>
+    <span id="result-cat"   style="display:none"></span>
+  </div>
+  <button class="spin-btn" onclick="pickRandom()">🎲 랜덤으로 골라줘!</button>
+</div>
+
+<!-- Menu grid -->
+<p class="section-title" id="grid-label">전체 메뉴</p>
+<div class="grid" id="grid"></div>
+
+<!-- Add menu -->
+<div class="add-section">
+  <h2>➕ 메뉴 추가하기</h2>
+  <div class="add-form">
+    <input type="text" id="new-emoji" placeholder="이모지 (예: 🍔)" maxlength="4" style="max-width:80px;flex:none;" />
+    <input type="text" id="new-name"  placeholder="메뉴 이름" />
+    <select id="new-cat"></select>
+    <button onclick="addMenu()">추가</button>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_MENUS = [
+    // 한식
+    { emoji:'🍚', name:'비빔밥',     cat:'한식' },
+    { emoji:'🍲', name:'김치찌개',   cat:'한식' },
+    { emoji:'🍜', name:'된장찌개',   cat:'한식' },
+    { emoji:'🥘', name:'순두부찌개', cat:'한식' },
+    { emoji:'🍖', name:'삼겹살',     cat:'한식' },
+    { emoji:'🥩', name:'불고기',     cat:'한식' },
+    { emoji:'🍗', name:'치킨',       cat:'한식' },
+    { emoji:'🥗', name:'냉면',       cat:'한식' },
+    { emoji:'🌯', name:'쌈밥',       cat:'한식' },
+    { emoji:'🍢', name:'순대국밥',   cat:'한식' },
+    // 중식
+    { emoji:'🥟', name:'짜장면',     cat:'중식' },
+    { emoji:'🍜', name:'짬뽕',       cat:'중식' },
+    { emoji:'🥡', name:'탕수육',     cat:'중식' },
+    { emoji:'🥢', name:'마라탕',     cat:'중식' },
+    { emoji:'🥟', name:'딤섬',       cat:'중식' },
+    // 일식
+    { emoji:'🍣', name:'초밥',       cat:'일식' },
+    { emoji:'🍱', name:'도시락',     cat:'일식' },
+    { emoji:'🍜', name:'라멘',       cat:'일식' },
+    { emoji:'🍛', name:'가츠동',     cat:'일식' },
+    { emoji:'🦑', name:'오코노미야키', cat:'일식' },
+    // 양식
+    { emoji:'🍕', name:'피자',       cat:'양식' },
+    { emoji:'🍔', name:'버거',       cat:'양식' },
+    { emoji:'🍝', name:'파스타',     cat:'양식' },
+    { emoji:'🌮', name:'타코',       cat:'양식' },
+    { emoji:'🥙', name:'샌드위치',   cat:'양식' },
+    // 분식
+    { emoji:'🌭', name:'떡볶이',     cat:'분식' },
+    { emoji:'🍜', name:'라면',       cat:'분식' },
+    { emoji:'🧆', name:'튀김',       cat:'분식' },
+    { emoji:'🌯', name:'김밥',       cat:'분식' },
+    { emoji:'🧇', name:'토스트',     cat:'분식' },
+  ];
+
+  const CATS = ['한식','중식','일식','양식','분식'];
+
+  let menus = JSON.parse(localStorage.getItem('lunchMenus') || 'null') || DEFAULT_MENUS;
+  let activeCat = '전체';
+
+  function save() { localStorage.setItem('lunchMenus', JSON.stringify(menus)); }
+
+  function buildCategories() {
+    const wrap = document.getElementById('categories');
+    wrap.innerHTML = '';
+    ['전체', ...CATS].forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = 'cat-btn' + (cat === activeCat ? ' active' : '');
+      btn.dataset.cat = cat;
+      btn.textContent = cat;
+      btn.onclick = () => { activeCat = cat; buildCategories(); buildGrid(); };
+      wrap.appendChild(btn);
+    });
+    // populate select
+    const sel = document.getElementById('new-cat');
+    sel.innerHTML = CATS.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+
+  function buildGrid() {
+    const grid = document.getElementById('grid');
+    const label = document.getElementById('grid-label');
+    const visible = activeCat === '전체' ? menus : menus.filter(m => m.cat === activeCat);
+    label.textContent = activeCat === '전체' ? `전체 메뉴 (${menus.length}개)` : `${activeCat} (${visible.length}개)`;
+    grid.innerHTML = '';
+    visible.forEach((m, _) => {
+      const realIdx = menus.indexOf(m);
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <button class="card-del" onclick="deleteMenu(${realIdx}, event)" title="삭제">✕</button>
+        <span class="card-emoji">${m.emoji}</span>
+        <span class="card-name">${m.name}</span>
+        <span class="card-tag">${m.cat}</span>
+      `;
+      card.onclick = (e) => { if(e.target.classList.contains('card-del')) return; showResult(m); };
+      grid.appendChild(card);
+    });
+  }
+
+  function showResult(m) {
+    const box = document.getElementById('result-box');
+    document.getElementById('result-placeholder').style.display = 'none';
+    const emoji = document.getElementById('result-emoji');
+    const name  = document.getElementById('result-name');
+    const cat   = document.getElementById('result-cat');
+    emoji.style.display = name.style.display = cat.style.display = '';
+    emoji.textContent = m.emoji;
+    name.textContent  = m.name;
+    cat.textContent   = m.cat;
+    box.classList.remove('bump');
+    void box.offsetWidth;
+    box.classList.add('bump');
+    // scroll to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function pickRandom() {
+    const pool = activeCat === '전체' ? menus : menus.filter(m => m.cat === activeCat);
+    if (!pool.length) { alert('메뉴가 없어요! 먼저 메뉴를 추가해 주세요.'); return; }
+
+    const btn = document.querySelector('.spin-btn');
+    btn.disabled = true;
+
+    // rolling animation
+    const emojis = ['🍜','🍱','🍕','🌮','🍣','🍔','🥘','🥟'];
+    const emojiEl = document.getElementById('result-emoji');
+    const nameEl  = document.getElementById('result-name');
+    const catEl   = document.getElementById('result-cat');
+    document.getElementById('result-placeholder').style.display = 'none';
+    emojiEl.style.display = nameEl.style.display = catEl.style.display = '';
+
+    let ticks = 0;
+    const maxTicks = 18;
+    await new Promise(resolve => {
+      const interval = setInterval(() => {
+        const r = pool[Math.floor(Math.random() * pool.length)];
+        const e = emojis[ticks % emojis.length];
+        emojiEl.textContent = e;
+        nameEl.textContent  = r.name;
+        catEl.textContent   = r.cat;
+        ticks++;
+        if (ticks >= maxTicks) { clearInterval(interval); resolve(); }
+      }, 80);
+    });
+
+    const final = pool[Math.floor(Math.random() * pool.length)];
+    showResult(final);
+    btn.disabled = false;
+  }
+
+  function addMenu() {
+    const emoji = document.getElementById('new-emoji').value.trim() || '🍽️';
+    const name  = document.getElementById('new-name').value.trim();
+    const cat   = document.getElementById('new-cat').value;
+    if (!name) { alert('메뉴 이름을 입력해 주세요.'); return; }
+    menus.push({ emoji, name, cat });
+    save();
+    document.getElementById('new-emoji').value = '';
+    document.getElementById('new-name').value  = '';
+    buildGrid();
+  }
+
+  function deleteMenu(idx, e) {
+    e.stopPropagation();
+    if (!confirm(`"${menus[idx].name}" 메뉴를 삭제할까요?`)) return;
+    menus.splice(idx, 1);
+    save();
+    buildGrid();
+  }
+
+  buildCategories();
+  buildGrid();
+</script>
+</body>
+</html>
